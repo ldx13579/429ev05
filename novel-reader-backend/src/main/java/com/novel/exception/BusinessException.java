@@ -1,0 +1,20 @@
+package com.novel.exception;
+
+import lombok.Getter;
+
+@Getter
+public class BusinessException extends RuntimeException {
+    
+    private Integer code;
+    private String message;
+    
+    public BusinessException(String message) {
+        this(500, message);
+    }
+    
+    public BusinessException(Integer code, String message) {
+        super(message);
+        this.code = code;
+        this.message = message;
+    }
+}
