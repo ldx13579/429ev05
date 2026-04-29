@@ -196,6 +196,143 @@ INSERT INTO t_category (category_name, sort, status) VALUES
 ('同人衍生', 7, 1),
 ('轻小说', 8, 1);
 
+-- 评论表
+CREATE TABLE IF NOT EXISTS t_comment (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    chapter_id BIGINT COMMENT '章节ID',
+    parent_id BIGINT COMMENT '父评论ID',
+    reply_to_user_id BIGINT COMMENT '回复的用户ID',
+    content TEXT COMMENT '评论内容',
+    like_count INT DEFAULT 0 COMMENT '点赞数',
+    reply_count INT DEFAULT 0 COMMENT '回复数',
+    status TINYINT DEFAULT 1 COMMENT '状态：0禁用 1启用',
+    type TINYINT DEFAULT 0 COMMENT '类型：0小说评论 1章节评论',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_novel_id (novel_id),
+    INDEX idx_chapter_id (chapter_id),
+    INDEX idx_parent_id (parent_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评论表';
+
+-- 评论点赞表
+CREATE TABLE IF NOT EXISTS t_comment_like (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    comment_id BIGINT NOT NULL COMMENT '评论ID',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    UNIQUE KEY uk_user_comment (user_id, comment_id),
+    INDEX idx_comment_id (comment_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='评论点赞表';
+
+-- 用户钱包表
+CREATE TABLE IF NOT EXISTS t_user_wallet (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE COMMENT '用户ID',
+    balance DECIMAL(10,2) DEFAULT 0.00 COMMENT '余额',
+    total_income DECIMAL(10,2) DEFAULT 0.00 COMMENT '总收入',
+    total_expense DECIMAL(10,2) DEFAULT 0.00 COMMENT '总支出',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    UNIQUE KEY uk_user_id (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户钱包表';
+
+-- 打赏记录表
+CREATE TABLE IF NOT EXISTS t_reward (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '打赏用户ID',
+    to_user_id BIGINT NOT NULL COMMENT '被打赏用户ID(作者)',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    chapter_id BIGINT COMMENT '章节ID',
+    amount DECIMAL(10,2) NOT NULL COMMENT '打赏金额',
+    message VARCHAR(255) COMMENT '打赏留言',
+    status TINYINT DEFAULT 1 COMMENT '状态：0失败 1成功',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_to_user_id (to_user_id),
+    INDEX idx_novel_id (novel_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='打赏记录表';
+
+-- 书单表
+CREATE TABLE IF NOT EXISTS t_book_list (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '创建者ID',
+    name VARCHAR(100) NOT NULL COMMENT '书单名称',
+    cover VARCHAR(255) COMMENT '书单封面',
+    description VARCHAR(500) COMMENT '书单描述',
+    is_public TINYINT DEFAULT 0 COMMENT '是否公开：0私有 1公开',
+    novel_count INT DEFAULT 0 COMMENT '小说数量',
+    collect_count BIGINT DEFAULT 0 COMMENT '收藏数',
+    status TINYINT DEFAULT 1 COMMENT '状态：0禁用 1启用',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_is_public (is_public)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='书单表';
+
+-- 书单条目表
+CREATE TABLE IF NOT EXISTS t_book_list_item (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    book_list_id BIGINT NOT NULL COMMENT '书单ID',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    sort INT DEFAULT 0 COMMENT '排序',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    UNIQUE KEY uk_book_list_novel (book_list_id, novel_id),
+    INDEX idx_book_list_id (book_list_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='书单条目表';
+
+-- 书单收藏表
+CREATE TABLE IF NOT EXISTS t_book_list_collection (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    book_list_id BIGINT NOT NULL COMMENT '书单ID',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    UNIQUE KEY uk_user_book_list (user_id, book_list_id),
+    INDEX idx_book_list_id (book_list_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='书单收藏表';
+
+-- 每日统计表
+CREATE TABLE IF NOT EXISTS t_daily_statistics (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    statistics_date DATE NOT NULL COMMENT '统计日期',
+    click_count BIGINT DEFAULT 0 COMMENT '点击量',
+    collect_count BIGINT DEFAULT 0 COMMENT '收藏数',
+    subscribe_count BIGINT DEFAULT 0 COMMENT '订阅数',
+    reward_amount DECIMAL(10,2) DEFAULT 0.00 COMMENT '打赏金额',
+    comment_count BIGINT DEFAULT 0 COMMENT '评论数',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    UNIQUE KEY uk_novel_date (novel_id, statistics_date),
+    INDEX idx_statistics_date (statistics_date)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每日统计表';
+
+-- 初始化分类数据
+INSERT INTO t_category (category_name, sort, status) VALUES
+('玄幻奇幻', 1, 1),
+('武侠仙侠', 2, 1),
+('都市言情', 3, 1),
+('历史军事', 4, 1),
+('科幻游戏', 5, 1),
+('悬疑灵异', 6, 1),
+('同人衍生', 7, 1),
+('轻小说', 8, 1)
+ON DUPLICATE KEY UPDATE category_name = VALUES(category_name);
+
 -- 初始化管理员账号 (密码: admin123)
 INSERT INTO t_user (username, password, nickname, role, status) VALUES
-('admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5E', '管理员', 3, 1);
+('admin', '$2a$10$N.zmdr9k7uOCQb376NoUnuTJ8iAt6Z5EHsM8lE9lBOsl7iAt6Z5E', '管理员', 3, 1)
+ON DUPLICATE KEY UPDATE nickname = VALUES(nickname);
