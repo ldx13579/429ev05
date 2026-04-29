@@ -105,7 +105,7 @@ public class BookshelfService {
             novels = novelMapper.selectBatchIds(novelIds);
         }
         
-        return PageResult.of(novels, collectionPage.getTotal(), collectionPage.getCurrent(), collectionPage.getSize());
+        return PageResult.of(novels, (long) novels.size(), collectionPage.getCurrent(), collectionPage.getSize());
     }
     
     @Transactional(rollbackFor = Exception.class)
@@ -175,7 +175,7 @@ public class BookshelfService {
             novels = novelMapper.selectBatchIds(novelIds);
         }
         
-        return PageResult.of(novels, subscriptionPage.getTotal(), subscriptionPage.getCurrent(), subscriptionPage.getSize());
+        return PageResult.of(novels, (long) novels.size(), subscriptionPage.getCurrent(), subscriptionPage.getSize());
     }
     
     @Transactional(rollbackFor = Exception.class)
@@ -236,6 +236,6 @@ public class BookshelfService {
             novels = novelMapper.selectBatchIds(novelIds);
         }
         
-        return PageResult.of(novels, historyPage.getTotal(), historyPage.getCurrent(), historyPage.getSize());
+        return PageResult.of(novels, (long) novels.size(), historyPage.getCurrent(), historyPage.getSize());
     }
 }

@@ -57,17 +57,7 @@ public class ChapterService {
             throw new BusinessException("无权限操作此小说");
         }
         
-        Integer maxChapterNum = chapterMapper.selectOne(
-                new LambdaQueryWrapper<Chapter>()
-                        .eq(Chapter::getNovelId, dto.getNovelId())
-                        .orderByDesc(Chapter::getChapterNum)
-                        .last("LIMIT 1")
-        ) != null ? chapterMapper.selectOne(
-                new LambdaQueryWrapper<Chapter>()
-                        .eq(Chapter::getNovelId, dto.getNovelId())
-                        .orderByDesc(Chapter::getChapterNum)
-                        .last("LIMIT 1")
-        ).getChapterNum() : 0;
+        Integer maxChapterNum = getMaxChapterNum(dto.getNovelId());
         
         Chapter chapter = new Chapter();
         BeanUtils.copyProperties(dto, chapter);
@@ -105,6 +95,10 @@ public class ChapterService {
             throw new BusinessException("无权限修改此章节");
         }
         
+        if (ChapterStatusEnum.PENDING.getCode().equals(chapter.getStatus())) {
+            removeScheduledTask(chapter.getId());
+        }
+        
         BeanUtils.copyProperties(dto, chapter);
         if (dto.getContent() != null) {
             chapter.setWordCount(dto.getContent().length());
@@ -136,6 +130,10 @@ public class ChapterService {
         Novel novel = novelMapper.selectById(chapter.getNovelId());
         if (!novel.getAuthorId().equals(userId) && !SecurityUtil.isAdmin()) {
             throw new BusinessException("无权限删除此章节");
+        }
+        
+        if (ChapterStatusEnum.PENDING.getCode().equals(chapter.getStatus())) {
+            removeScheduledTask(chapterId);
         }
         
         chapterMapper.deleteById(chapterId);
@@ -192,6 +190,7 @@ public class ChapterService {
                 new LambdaQueryWrapper<Chapter>()
                         .eq(Chapter::getNovelId, novelId)
                         .eq(Chapter::getChapterNum, chapterNum)
+                        .eq(Chapter::getStatus, ChapterStatusEnum.PUBLISHED.getCode())
         );
         
         if (chapter == null) {
@@ -257,17 +256,7 @@ public class ChapterService {
             throw new BusinessException("未能识别到章节，请检查文件格式");
         }
         
-        Integer maxChapterNum = chapterMapper.selectOne(
-                new LambdaQueryWrapper<Chapter>()
-                        .eq(Chapter::getNovelId, novelId)
-                        .orderByDesc(Chapter::getChapterNum)
-                        .last("LIMIT 1")
-        ) != null ? chapterMapper.selectOne(
-                new LambdaQueryWrapper<Chapter>()
-                        .eq(Chapter::getNovelId, novelId)
-                        .orderByDesc(Chapter::getChapterNum)
-                        .last("LIMIT 1")
-        ).getChapterNum() : 0;
+        Integer maxChapterNum = getMaxChapterNum(novelId);
         
         List<Long> chapterIds = new ArrayList<>();
         Chapter lastChapter = null;
@@ -398,6 +387,36 @@ public class ChapterService {
             }
             
             novelMapper.updateById(novel);
+        }
+    }
+    
+    private Integer getMaxChapterNum(Long novelId) {
+        Chapter maxChapter = chapterMapper.selectOne(
+                new LambdaQueryWrapper<Chapter>()
+                        .eq(Chapter::getNovelId, novelId)
+                        .orderByDesc(Chapter::getChapterNum)
+                        .last("LIMIT 1")
+        );
+        return maxChapter != null ? maxChapter.getChapterNum() : 0;
+    }
+    
+    private void removeScheduledTask(Long chapterId) {
+        try {
+            JobKey jobKey = JobKey.jobKey("publish-chapter-" + chapterId, "chapter-jobs");
+            TriggerKey triggerKey = TriggerKey.triggerKey("publish-trigger-" + chapterId, "chapter-triggers");
+            
+            if (scheduler.checkExists(triggerKey)) {
+                scheduler.unscheduleJob(triggerKey);
+            }
+            
+            if (scheduler.checkExists(jobKey)) {
+                scheduler.deleteJob(jobKey);
+            }
+            
+            log.info("移除章节定时发布任务: chapterId={}", chapterId);
+        } catch (SchedulerException e) {
+            log.error("移除定时任务失败: chapterId={}", chapterId, e);
+            throw new BusinessException("移除定时任务失败");
         }
     }
     
