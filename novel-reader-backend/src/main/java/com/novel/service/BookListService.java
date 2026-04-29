@@ -140,9 +140,12 @@ public class BookListService {
             throw new BusinessException("该小说已在此书单中");
         }
         
-        LambdaQueryWrapper<BookListItem> countWrapper = new LambdaQueryWrapper<>();
-        countWrapper.eq(BookListItem::getBookListId, bookListId);
-        Integer maxSort = bookListItemMapper.selectCount(countWrapper).intValue();
+        LambdaQueryWrapper<BookListItem> sortWrapper = new LambdaQueryWrapper<>();
+        sortWrapper.eq(BookListItem::getBookListId, bookListId)
+                .orderByDesc(BookListItem::getSort)
+                .last("LIMIT 1");
+        BookListItem maxItem = bookListItemMapper.selectOne(sortWrapper);
+        Integer maxSort = maxItem != null ? maxItem.getSort() : 0;
         
         BookListItem item = new BookListItem();
         item.setBookListId(bookListId);
