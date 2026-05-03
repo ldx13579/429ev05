@@ -96,6 +96,9 @@ CREATE TABLE IF NOT EXISTS t_chapter (
     word_count INT DEFAULT 0 COMMENT '字数',
     status TINYINT DEFAULT 0 COMMENT '状态：0草稿 1待发布 2已发布 3已下架',
     is_vip TINYINT DEFAULT 0 COMMENT '是否VIP章节',
+    is_paid TINYINT DEFAULT 0 COMMENT '是否付费章节：0否 1是',
+    price DECIMAL(10,2) DEFAULT 0.00 COMMENT '单章价格',
+    preview_ratio INT DEFAULT 30 COMMENT '试读比例(%)',
     publish_time DATETIME COMMENT '发布时间',
     scheduled_time DATETIME COMMENT '定时发布时间',
     click_count BIGINT DEFAULT 0 COMMENT '点击量',
@@ -104,8 +107,87 @@ CREATE TABLE IF NOT EXISTS t_chapter (
     deleted TINYINT DEFAULT 0,
     INDEX idx_novel_id (novel_id),
     INDEX idx_chapter_num (novel_id, chapter_num),
-    INDEX idx_status (status)
+    INDEX idx_status (status),
+    INDEX idx_is_paid (is_paid)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='章节表';
+
+-- 章节购买记录表
+CREATE TABLE IF NOT EXISTS t_chapter_purchase (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    chapter_id BIGINT NOT NULL COMMENT '章节ID',
+    chapter_num INT COMMENT '章节序号',
+    price DECIMAL(10,2) DEFAULT 0.00 COMMENT '购买价格',
+    status TINYINT DEFAULT 1 COMMENT '状态：0失败 1成功',
+    transaction_id VARCHAR(100) COMMENT '交易号',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_novel_id (novel_id),
+    INDEX idx_chapter_id (chapter_id),
+    INDEX idx_transaction_id (transaction_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='章节购买记录表';
+
+-- 下载包表
+CREATE TABLE IF NOT EXISTS t_download_package (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    chapter_ids TEXT COMMENT '章节ID列表，逗号分隔',
+    package_name VARCHAR(200) COMMENT '包名',
+    file_url VARCHAR(500) COMMENT '文件URL',
+    password VARCHAR(20) COMMENT '解压密码',
+    expire_time DATETIME COMMENT '过期时间',
+    download_count INT DEFAULT 0 COMMENT '下载次数',
+    status TINYINT DEFAULT 1 COMMENT '状态：0失效 1有效',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_novel_id (novel_id),
+    INDEX idx_expire_time (expire_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='下载包表';
+
+-- 截图追踪表
+CREATE TABLE IF NOT EXISTS t_screenshot_trace (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    novel_id BIGINT NOT NULL COMMENT '小说ID',
+    chapter_id BIGINT NOT NULL COMMENT '章节ID',
+    trace_id VARCHAR(100) COMMENT '追踪ID',
+    watermark_info VARCHAR(200) COMMENT '水印信息',
+    image_hash VARCHAR(100) COMMENT '图片哈希',
+    report_count INT DEFAULT 0 COMMENT '被举报次数',
+    status TINYINT DEFAULT 1 COMMENT '状态：0失效 1有效',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_novel_id (novel_id),
+    INDEX idx_chapter_id (chapter_id),
+    INDEX idx_trace_id (trace_id),
+    INDEX idx_image_hash (image_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='截图追踪表';
+
+-- 用户处罚表
+CREATE TABLE IF NOT EXISTS t_user_penalty (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    reason VARCHAR(500) COMMENT '处罚原因',
+    penalty_type TINYINT DEFAULT 1 COMMENT '处罚类型：1降权 2限制访问',
+    penalty_level TINYINT DEFAULT 1 COMMENT '处罚等级：1-5级',
+    start_time DATETIME COMMENT '开始时间',
+    end_time DATETIME COMMENT '结束时间',
+    status TINYINT DEFAULT 1 COMMENT '状态：0撤销 1有效',
+    create_time DATETIME DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    deleted TINYINT DEFAULT 0,
+    INDEX idx_user_id (user_id),
+    INDEX idx_start_time (start_time),
+    INDEX idx_end_time (end_time)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户处罚表';
 
 -- 用户收藏表
 CREATE TABLE IF NOT EXISTS t_user_collection (

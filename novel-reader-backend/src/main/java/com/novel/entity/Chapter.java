@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Data
@@ -30,4 +31,10 @@ public class Chapter extends BaseEntity {
     private LocalDateTime scheduledTime;
     
     private Long clickCount;
+    
+    private Integer isPaid;
+    
+    private BigDecimal price;
+    
+    private Integer previewRatio;
 }
