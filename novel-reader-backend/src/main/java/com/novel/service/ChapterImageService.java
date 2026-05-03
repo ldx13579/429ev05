@@ -1,6 +1,7 @@
 package com.novel.service;
 
 import cn.hutool.core.util.IdUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import com.novel.entity.Chapter;
 import com.novel.entity.Novel;
 import com.novel.entity.ScreenshotTrace;
@@ -56,21 +57,32 @@ public class ChapterImageService {
             throw new RuntimeException("章节不存在");
         }
         
+        String traceId = IdUtil.getSnowflakeNextIdStr();
+        
+        String content;
         if (chapter.getIsPaid() != null && chapter.getIsPaid() == 1) {
             if (!chapterPurchaseService.hasPurchased(chapterId)) {
-                String previewContent = chapterPurchaseService.getChapterContentForRead(chapterId);
-                return generateImageFromText(previewContent, userId, chapterId, chapter.getNovelId());
+                content = chapterPurchaseService.getChapterContentForRead(chapterId);
+            } else {
+                content = chapter.getContent();
+                if (content == null || content.isEmpty()) {
+                    content = "本章暂无内容";
+                }
+            }
+        } else {
+            content = chapter.getContent();
+            if (content == null || content.isEmpty()) {
+                content = "本章暂无内容";
             }
         }
         
-        String content = chapter.getContent();
-        if (content == null || content.isEmpty()) {
-            content = "本章暂无内容";
-        }
+        byte[] imageBytes = generateImageFromText(content, userId, chapterId, chapter.getNovelId(), traceId);
         
-        ScreenshotTrace trace = createTraceRecord(userId, chapterId, chapter.getNovelId());
+        String imageHash = DigestUtil.md5Hex(imageBytes);
         
-        return generateImageFromText(content, userId, chapterId, chapter.getNovelId());
+        createTraceRecord(userId, chapterId, chapter.getNovelId(), traceId, imageHash);
+        
+        return imageBytes;
     }
     
     public String generateChapterImageBase64(Long chapterId) throws IOException {
@@ -78,9 +90,8 @@ public class ChapterImageService {
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(imageBytes);
     }
     
-    private ScreenshotTrace createTraceRecord(Long userId, Long chapterId, Long novelId) {
-        String traceId = IdUtil.getSnowflakeNextIdStr();
-        String watermarkInfo = generateWatermarkInfo(userId, traceId);
+    private void createTraceRecord(Long userId, Long chapterId, Long novelId, String traceId, String imageHash) {
+        String watermarkInfo = generateWatermarkInfo(userId, chapterId, traceId);
         
         ScreenshotTrace trace = new ScreenshotTrace();
         trace.setUserId(userId);
@@ -88,21 +99,21 @@ public class ChapterImageService {
         trace.setChapterId(chapterId);
         trace.setTraceId(traceId);
         trace.setWatermarkInfo(watermarkInfo);
+        trace.setImageHash(imageHash);
         trace.setReportCount(0);
         trace.setStatus(1);
         
         screenshotTraceMapper.insert(trace);
         
-        log.info("创建图片章节追踪记录: userId={}, chapterId={}, traceId={}", userId, chapterId, traceId);
-        
-        return trace;
+        log.info("创建图片章节追踪记录: userId={}, chapterId={}, traceId={}, imageHash={}", 
+                userId, chapterId, traceId, imageHash);
     }
     
-    private String generateWatermarkInfo(Long userId, String traceId) {
-        return "UID:" + userId + "_TID:" + traceId;
+    private String generateWatermarkInfo(Long userId, Long chapterId, String traceId) {
+        return "UID:" + userId + "_CID:" + chapterId + "_TID:" + traceId;
     }
     
-    private byte[] generateImageFromText(String content, Long userId, Long chapterId, Long novelId) throws IOException {
+    private byte[] generateImageFromText(String content, Long userId, Long chapterId, Long novelId, String traceId) throws IOException {
         List<String> lines = wrapText(content, IMAGE_WIDTH - PADDING * 2);
         
         int imageHeight = lines.size() * LINE_HEIGHT + PADDING * 4;
@@ -125,7 +136,7 @@ public class ChapterImageService {
             y += LINE_HEIGHT;
         }
         
-        drawWatermark(g2d, IMAGE_WIDTH, imageHeight, userId);
+        drawWatermark(g2d, IMAGE_WIDTH, imageHeight, userId, chapterId, traceId);
         
         g2d.dispose();
         
@@ -173,22 +184,23 @@ public class ChapterImageService {
         return lines;
     }
     
-    private void drawWatermark(Graphics2D g2d, int width, int height, Long userId) {
-        String watermarkText = "UID:" + userId;
+    private void drawWatermark(Graphics2D g2d, int width, int height, Long userId, Long chapterId, String traceId) {
+        String shortTraceId = traceId.length() > 8 ? traceId.substring(traceId.length() - 8) : traceId;
+        String watermarkText = "U:" + userId + "_C:" + chapterId + "_T:" + shortTraceId;
         
-        AlphaComposite alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.08f);
+        AlphaComposite alphaComposite = AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.07f);
         g2d.setComposite(alphaComposite);
         
-        g2d.setColor(Color.GRAY);
-        g2d.setFont(new Font("Arial", Font.BOLD, 12));
+        g2d.setColor(Color.LIGHT_GRAY);
+        g2d.setFont(new Font("Consolas", Font.BOLD, 11));
         
-        int stepX = 150;
-        int stepY = 80;
+        int stepX = 200;
+        int stepY = 100;
         
         for (int y = 0; y < height; y += stepY) {
             int offset = (y / stepY % 2) == 0 ? 0 : stepX / 2;
             for (int x = offset; x < width; x += stepX) {
-                double radians = Math.toRadians(-30);
+                double radians = Math.toRadians(-25);
                 g2d.rotate(radians, x, y);
                 g2d.drawString(watermarkText, x, y);
                 g2d.rotate(-radians, x, y);

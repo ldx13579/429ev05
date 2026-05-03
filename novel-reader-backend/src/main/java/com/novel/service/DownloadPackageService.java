@@ -2,6 +2,7 @@ package com.novel.service;
 
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
+import cn.hutool.crypto.digest.DigestUtil;
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.novel.entity.Chapter;
 import com.novel.entity.DownloadPackage;
@@ -71,25 +72,28 @@ public class DownloadPackageService {
             }
         }
         
-        String password = RandomUtil.randomString(8);
+        String rawPassword = RandomUtil.randomString(8);
+        String passwordHash = DigestUtil.md5Hex(rawPassword);
         
         DownloadPackage pkg = new DownloadPackage();
         pkg.setUserId(userId);
         pkg.setNovelId(novelId);
         pkg.setChapterIds(String.join(",", chapterIds.stream().map(String::valueOf).toList()));
         pkg.setPackageName(novel.getNovelName() + "_章节打包_" + LocalDateTime.now().getDayOfMonth());
-        pkg.setPassword(password);
+        pkg.setPassword(passwordHash);
         pkg.setExpireTime(LocalDateTime.now().plusHours(validHours));
         pkg.setDownloadCount(0);
         pkg.setStatus(1);
         
         downloadPackageMapper.insert(pkg);
         
-        String zipPath = generateZipFile(pkg.getId(), chapters, novel, password);
+        String zipPath = generateZipFile(pkg.getId(), chapters, novel, rawPassword);
         pkg.setFileUrl(zipPath);
         downloadPackageMapper.updateById(pkg);
         
         log.info("用户 {} 创建下载包 {}, 有效期至: {}", userId, pkg.getId(), pkg.getExpireTime());
+        
+        pkg.setPassword(rawPassword);
         
         return pkg;
     }
@@ -162,6 +166,30 @@ public class DownloadPackageService {
         
         if (LocalDateTime.now().isAfter(pkg.getExpireTime())) {
             throw new RuntimeException("下载包已过期，请重新生成");
+        }
+        
+        return pkg;
+    }
+    
+    public boolean verifyPassword(Long packageId, String password) {
+        if (password == null || password.isEmpty()) {
+            return false;
+        }
+        
+        DownloadPackage pkg = downloadPackageMapper.selectById(packageId);
+        if (pkg == null) {
+            return false;
+        }
+        
+        String inputHash = DigestUtil.md5Hex(password);
+        return inputHash.equals(pkg.getPassword());
+    }
+    
+    public DownloadPackage getPackageForDownload(Long packageId, String password) {
+        DownloadPackage pkg = getPackage(packageId);
+        
+        if (!verifyPassword(packageId, password)) {
+            throw new RuntimeException("密码错误");
         }
         
         return pkg;
